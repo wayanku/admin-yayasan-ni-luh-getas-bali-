@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yayasan Niluh Getas Bali - Sistem Donasi</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #F3F4F6;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        [x-cloak] { display: none !important; }
+        .glass { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px); border-top: 1px solid rgba(255,255,255,0.5); }
+        .card-shadow { box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.05); }
+        .bottom-nav { border-top-left-radius: 20px; border-top-right-radius: 20px; }
+        .safe-area-bottom { padding-bottom: env(safe-area-inset-bottom); }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body x-data="app()" x-init="init()">
+
+    <!-- TOP HEADER -->
+    <header class="relative z-40 bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 text-white px-6 pt-10 pb-16 rounded-b-[40px] shadow-xl overflow-hidden">
+        <!-- Decorative Elements -->
+        <div class="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-20 -mt-20 blur-3xl"></div>
+        <div class="absolute bottom-0 left-0 w-32 h-32 bg-orange-400/20 rounded-full -ml-10 -mb-10 blur-2xl"></div>
+        
+        <div class="relative flex justify-between items-center mb-4">
+            <div class="flex flex-col">
+                <span class="text-[10px] font-bold bg-white/20 px-2 py-1 rounded-lg w-fit mb-2 backdrop-blur-sm">DOMPET NILUH GETAS</span>
+                <h1 class="text-3xl font-bold tracking-tight" style="text-shadow: 0 2px 10px rgba(0,0,0,0.2);" x-text="formatRupiah(saldo)"></h1>
+                <p class="text-xs text-rose-100 mt-1 opacity-90">Total dana tersedia untuk disalurkan</p>
+            </div>
+            <div class="flex gap-2">
+                <button @click="modalSettings = true" class="bg-white/10 p-3 rounded-2xl backdrop-blur-md border border-white/10 shadow-lg hover:bg-white/20 transition active:scale-95">
+                    <i class="fas fa-cog text-2xl text-rose-50"></i>
+                </button>
+                <div class="bg-white/10 p-3 rounded-2xl backdrop-blur-md border border-white/10 shadow-lg">
+                    <i class="fas fa-wallet text-2xl text-rose-50"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT (With padding for bottom nav) -->
+    <main class="px-5 -mt-8 pb-32 relative z-50">
+        
+        <!-- DASHBOARD VIEW -->
+        <div x-show="tab === 'home'" x-cloak x-transition>
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-2 gap-4 mb-8">
+                <div class="bg-white p-5 rounded-3xl card-shadow border border-slate-100 flex flex-col justify-between h-36 relative overflow-hidden group active:scale-[0.98] transition-transform duration-200">
+                    <div class="absolute right-0 top-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity"><i class="fas fa-hand-holding-heart text-5xl text-rose-500"></i></div>
+                    <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-500 mb-2 shadow-sm">
+                        <i class="fas fa-hand-holding-dollar"></i>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-slate-800" x-text="donatur.filter(d => d.status === 'pending').length"></div>
+                        <div class="text-xs font-medium text-slate-500">Donasi Pending</div>
+                    </div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl card-shadow border border-slate-100 flex flex-col justify-between h-36 relative overflow-hidden group active:scale-[0.98] transition-transform duration-200">
+                    <div class="absolute right-0 top-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity"><i class="fas fa-users text-5xl text-orange-500"></i></div>
+                    <div class="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-orange-500 mb-2 shadow-sm">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div>
+                        <div class="text-3xl font-bold text-slate-800" x-text="penerima.length"></div>
+                        <div class="text-xs font-medium text-slate-500">Penerima Aktif</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CHART SECTION -->
+            <div class="bg-white p-5 rounded-3xl card-shadow border border-slate-100 mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-slate-800">Tren Donasi (7 Hari)</h3>
+                    <i class="fas fa-chart-line text-rose-500"></i>
+                </div>
+                <canvas id="donationChart" height="200"></canvas>
+            </div>
+
+            <!-- NOTICE BOARD ADMIN -->
+            <div class="bg-gradient-to-r from-slate-800 to-slate-900 p-4 rounded-2xl mb-6 shadow-lg relative overflow-hidden">
+                <div class="flex justify-between items-center relative z-10">
+                    <div class="text-white">
+                        <p class="text-[10px] opacity-70 uppercase tracking-widest mb-1">Papan Pengumuman</p>
+                        <p class="text-sm font-medium truncate max-w-[200px]" x-text="pengumuman || 'Klik untuk tulis info...'"></p>
+                    </div>
+                    <button @click="modalPengumuman = true" class="bg-white/20 hover:bg-white/30 text-white p-2 rounded-lg transition backdrop-blur-sm"><i class="fas fa-pen"></i></button>
+                </div>
+            </div>
+
+            <h3 class="font-bold text-slate-800 mb-4 flex items-center text-lg">
+                <span class="w-1 h-6 bg-rose-500 rounded-full mr-3"></span>
+                Jadwal Penyaluran
+            </h3>
+            <div class="space-y-3">
+                <template x-for="p in sortedPenerima()" :key="p.id">
+                    <div class="bg-white p-4 rounded-2xl flex justify-between items-center card-shadow border border-slate-100/50 hover:border-rose-200 transition-colors">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center text-slate-400 font-bold text-lg border border-slate-100">
+                                <span x-text="p.nama.charAt(0)"></span>
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-800" x-text="p.nama"></p>
+                                <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                                    <i class="fas fa-history text-[10px]"></i>
+                                    <span x-text="'Interval ' + p.interval + ' bulan'"></span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span :class="statusWarna(p.jadwalBerikutnya)" class="text-[10px] px-3 py-1.5 rounded-full font-bold uppercase tracking-wide shadow-sm" x-text="hitungHari(p.jadwalBerikutnya)"></span>
+                            <p class="text-[10px] mt-2 text-slate-400 font-medium" x-text="p.jadwalBerikutnya"></p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- DONATUR VIEW -->
+        <div x-show="tab === 'donors'" x-cloak x-transition>
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Donatur</h2>
+                <button @click="openModal('donatur')" class="bg-rose-600 text-white px-5 py-2.5 rounded-2xl text-sm font-bold shadow-lg shadow-rose-200 active:scale-95 transition-all hover:shadow-xl hover:shadow-rose-300 flex items-center gap-2">
+                    <i class="fas fa-plus mr-2"></i>Input
+                </button>
+            </div>
+            
+            <div class="mb-4 relative">
+                <i class="fas fa-search absolute left-4 top-3.5 text-slate-400"></i>
+                <input type="text" x-model="searchDonatur" placeholder="Cari nama donatur..." class="w-full pl-10 pr-4 py-3.5 bg-white rounded-2xl border border-slate-100 shadow-sm focus:ring-2 focus:ring-rose-500 text-sm placeholder-slate-400 outline-none">
+            </div>
+
+            <div class="space-y-4">
+                <template x-for="d in filteredDonatur" :key="d.id">
+                    <div class="bg-white p-5 rounded-3xl card-shadow border border-slate-50 relative overflow-hidden group">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span :class="d.status === 'disalurkan' ? 'bg-rose-100 text-rose-700 border border-rose-200' : 'bg-orange-100 text-orange-700 border border-orange-200'" class="text-[10px] font-bold px-2.5 py-1 rounded-lg uppercase tracking-wider" x-text="d.status"></span>
+                                    <span class="text-[10px] text-slate-400" x-text="d.tgl"></span>
+                                </div>
+                                <p class="font-bold text-slate-800 text-lg" x-text="d.nama"></p>
+                                <p class="text-rose-600 font-bold text-xl mt-1" x-text="formatRupiah(d.jumlah)"></p>
+                            </div>
+                            <div class="flex flex-col gap-2 pl-4 border-l border-slate-100">
+                                <button x-show="d.status === 'pending'" @click="tandaiSalurkan(d)" class="bg-rose-600 text-white text-[10px] px-4 py-2.5 rounded-xl font-bold shadow-lg shadow-rose-200 active:scale-95 transition">
+                                    SALURKAN
+                                </button>
+                                <button @click="kirimWA(d)" :class="d.buktiDikirim ? 'bg-rose-500 text-white border-rose-500 shadow-md shadow-rose-200' : 'bg-rose-50 text-rose-600 border-rose-100'" class="relative p-2.5 rounded-xl text-center transition border group">
+                                    <i class="fab fa-whatsapp text-lg"></i>
+                                    <div x-show="d.buktiDikirim" class="absolute -top-1.5 -right-1.5 bg-white rounded-full p-0.5 shadow-sm border border-rose-100">
+                                        <i class="fas fa-check-circle text-rose-600 text-[10px]"></i>
+                                    </div>
+                                </button>
+                                <button @click="hapusItem('donatur', d.id)" class="text-slate-300 hover:text-rose-500 transition p-2.5">
+                                    <i class="fas fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div x-show="filteredDonatur.length === 0" class="text-center py-10 opacity-50">
+                    <i class="fas fa-box-open text-4xl mb-2 text-slate-300"></i>
+                    <p class="text-sm text-slate-400">Data tidak ditemukan</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PENERIMA VIEW -->
+        <div x-show="tab === 'recipients'" x-cloak x-transition>
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-slate-800">Penerima</h2>
+                <button @click="openModal('penerima')" class="bg-rose-600 text-white px-5 py-2.5 rounded-2xl text-sm font-bold shadow-lg shadow-rose-200 active:scale-95 transition-all hover:shadow-xl hover:shadow-rose-300 flex items-center gap-2">
+                    <i class="fas fa-plus mr-2"></i>Baru
+                </button>
+            </div>
+
+            <div class="mb-4 relative">
+                <i class="fas fa-search absolute left-4 top-3.5 text-slate-400"></i>
+                <input type="text" x-model="searchPenerima" placeholder="Cari penerima..." class="w-full pl-10 pr-4 py-3.5 bg-white rounded-2xl border border-slate-100 shadow-sm focus:ring-2 focus:ring-rose-500 text-sm placeholder-slate-400 outline-none">
+            </div>
+
+            <div class="space-y-4">
+                <template x-for="p in filteredPenerima" :key="p.id">
+                    <div class="bg-white p-5 rounded-3xl card-shadow border border-slate-50">
+                        <div class="flex justify-between mb-4">
+                            <div>
+                                <h4 class="font-bold text-slate-800 text-lg" x-text="p.nama"></h4>
+                                <p class="text-xs text-slate-400 flex items-center gap-1 mt-1"><i class="fas fa-phone-alt text-[10px]"></i> <span x-text="p.hp"></span></p>
+                            </div>
+                            <div class="bg-slate-100 px-3 py-1 rounded-xl h-fit">
+                                <span class="text-[10px] font-bold text-slate-600 uppercase tracking-wider" x-text="p.interval + ' BLN'"></span>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 mb-4 text-center">
+                            <div class="bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                                <p class="text-[10px] text-slate-400 uppercase">Terakhir</p>
+                                <p class="text-xs font-bold text-slate-700" x-text="p.terakhirTerima || '-'"></p>
+                            </div>
+                            <div class="bg-orange-50 p-3 rounded-2xl border border-orange-100">
+                                <p class="text-[10px] text-orange-500 uppercase">Berikutnya</p>
+                                <p class="text-xs font-bold text-orange-700" x-text="p.jadwalBerikutnya"></p>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button @click="salurkanKePenerima(p)" class="flex-1 bg-rose-600 text-white py-3.5 rounded-2xl font-bold text-sm shadow-lg shadow-rose-200 active:scale-95 transition-all hover:shadow-xl hover:shadow-rose-300">
+                                Salurkan Sekarang
+                            </button>
+                            <button @click="hapusItem('penerima', p.id)" class="bg-slate-50 text-slate-400 px-5 rounded-2xl hover:bg-rose-50 hover:text-rose-500 transition border border-slate-100">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+                <div x-show="filteredPenerima.length === 0" class="text-center py-10 opacity-50">
+                    <i class="fas fa-users-slash text-4xl mb-2 text-slate-300"></i>
+                    <p class="text-sm text-slate-400">Data tidak ditemukan</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- FINANCE VIEW -->
+        <div x-show="tab === 'finance'" x-cloak x-transition>
+            <div class="bg-white p-6 rounded-3xl card-shadow mb-6">
+                <h2 class="text-lg font-bold text-slate-800 mb-4">Input Keuangan</h2>
+                <div class="space-y-3">
+                    <!-- Segmented Control -->
+                    <div class="flex bg-slate-100 p-1 rounded-2xl mb-2">
+                        <button @click="formTrans.tipe = 'masuk'" :class="formTrans.tipe === 'masuk' ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'" class="flex-1 py-3 rounded-xl font-bold text-sm transition-all duration-200">Pemasukan</button>
+                        <button @click="formTrans.tipe = 'keluar'" :class="formTrans.tipe === 'keluar' ? 'bg-white text-rose-500 shadow-sm' : 'text-slate-400 hover:text-slate-600'" class="flex-1 py-3 rounded-xl font-bold text-sm transition-all duration-200">Pengeluaran</button>
+                    </div>
+                    
+                    <input type="number" x-model="formTrans.jumlah" placeholder="0" class="w-full p-5 bg-white border border-slate-200 rounded-2xl text-3xl font-bold text-center focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition text-slate-800 placeholder-slate-200 outline-none">
+                    <input type="text" x-model="formTrans.ket" placeholder="Keterangan (Contoh: Beli Beras)" class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 transition text-sm outline-none">
+                    
+                    <button @click="simpanTransaksi()" class="w-full bg-rose-600 text-white py-4 rounded-2xl font-bold shadow-lg shadow-rose-300 active:scale-95 transition mt-2">Simpan Transaksi</button>
+                </div>
+            </div>
+
+            <!-- Data Management -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <button @click="exportData()" class="bg-white text-slate-600 py-3 rounded-2xl font-bold text-sm shadow-sm border border-slate-100 flex items-center justify-center gap-2"><i class="fas fa-download text-emerald-500"></i> Backup Data</button>
+                <button @click="importData()" class="bg-white text-slate-600 py-3 rounded-2xl font-bold text-sm shadow-sm border border-slate-100 flex items-center justify-center gap-2"><i class="fas fa-upload text-blue-500"></i> Restore Data</button>
+            </div>
+
+            <h3 class="font-bold text-slate-700 mb-4">Riwayat Kas Terakhir</h3>
+            <div class="space-y-3">
+                <template x-for="t in transaksi.slice(0, 10)" :key="t.id">
+                    <div class="bg-white p-4 rounded-2xl card-shadow flex justify-between items-center border border-slate-50">
+                        <div class="flex items-center gap-3">
+                            <div :class="t.tipe === 'masuk' ? 'bg-rose-100 text-rose-600' : 'bg-orange-100 text-orange-600'" class="w-12 h-12 rounded-2xl flex items-center justify-center text-lg">
+                                <i :class="t.tipe === 'masuk' ? 'fas fa-arrow-down-long' : 'fas fa-arrow-up-long'"></i>
+                            </div>
+                            <div>
+                                <p class="font-bold text-slate-800 text-sm" x-text="t.ket"></p>
+                                <p class="text-[10px] text-slate-400" x-text="t.tgl"></p>
+                            </div>
+                        </div>
+                        <p :class="t.tipe === 'masuk' ? 'text-rose-600' : 'text-orange-600'" class="font-bold" x-text="(t.tipe === 'masuk' ? '+' : '-') + formatRupiah(t.jumlah)"></p>
+                    </div>
+                </template>
+                <div x-show="transaksi.length === 0" class="text-center py-8 opacity-50">
+                    <i class="fas fa-receipt text-3xl mb-2 text-slate-300"></i>
+                    <p class="text-xs text-slate-400">Belum ada transaksi</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-slate-100 z-50 px-6 pb-6 pt-2 safe-area-bottom shadow-[0_-10px_40px_rgba(0,0,0,0.03)]">
+        <div class="flex justify-between items-center max-w-md mx-auto relative">
+            <button @click="tab = 'home'" class="group flex flex-col items-center justify-center w-16 h-14 rounded-2xl transition-all duration-300" :class="tab === 'home' ? 'text-rose-500' : 'text-slate-500 hover:text-slate-700'">
+                <div :class="tab === 'home' ? 'bg-rose-50 px-5 py-1 rounded-full mb-1 shadow-inner shadow-rose-100' : 'mb-1'"><i class="fas fa-home text-xl transition-transform group-active:scale-90"></i></div>
+                <span class="text-[10px] font-bold tracking-wide" x-show="tab === 'home'" x-transition>Home</span>
+            </button>
+            <button @click="tab = 'donors'" class="group flex flex-col items-center justify-center w-16 h-14 rounded-2xl transition-all duration-300" :class="tab === 'donors' ? 'text-rose-500' : 'text-slate-500 hover:text-slate-700'">
+                <div :class="tab === 'donors' ? 'bg-rose-50 px-5 py-1 rounded-full mb-1 shadow-inner shadow-rose-100' : 'mb-1'"><i class="fas fa-hand-holding-heart text-xl transition-transform group-active:scale-90"></i></div>
+                <span class="text-[10px] font-bold tracking-wide" x-show="tab === 'donors'" x-transition>Donatur</span>
+            </button>
+            <button @click="tab = 'recipients'" class="group flex flex-col items-center justify-center w-16 h-14 rounded-2xl transition-all duration-300" :class="tab === 'recipients' ? 'text-rose-500' : 'text-slate-500 hover:text-slate-700'">
+                <div :class="tab === 'recipients' ? 'bg-rose-50 px-5 py-1 rounded-full mb-1 shadow-inner shadow-rose-100' : 'mb-1'"><i class="fas fa-users text-xl transition-transform group-active:scale-90"></i></div>
+                <span class="text-[10px] font-bold tracking-wide" x-show="tab === 'recipients'" x-transition>Penerima</span>
+            </button>
+            <button @click="tab = 'finance'" class="group flex flex-col items-center justify-center w-16 h-14 rounded-2xl transition-all duration-300" :class="tab === 'finance' ? 'text-rose-500' : 'text-slate-500 hover:text-slate-700'">
+                <div :class="tab === 'finance' ? 'bg-rose-50 px-5 py-1 rounded-full mb-1 shadow-inner shadow-rose-100' : 'mb-1'"><i class="fas fa-wallet text-xl transition-transform group-active:scale-90"></i></div>
+                <span class="text-[10px] font-bold tracking-wide" x-show="tab === 'finance'" x-transition>Keuangan</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL ADD DONATUR -->
+    <div x-show="modalDonatur" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm" x-cloak x-transition @click.self="modalDonatur = false">
+        <div class="bg-white w-full max-w-md rounded-t-[35px] sm:rounded-[35px] p-8 card-shadow overflow-y-auto max-h-[90vh] relative">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">Tambah Donasi</h3>
+                <button @click="modalDonatur = false" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 transition"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div class="relative">
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block tracking-wider">Nama Lengkap</label>
+                    <input type="text" x-model="formDonatur.nama" @input="cariDonorLama()" @focus="cariDonorLama()" class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none" placeholder="Ketik nama atau no HP..." autocomplete="off">
+                    
+                    <!-- Autocomplete Dropdown -->
+                    <div x-show="showSuggestions && suggestions.length > 0" @click.outside="showSuggestions = false" class="absolute z-20 w-full bg-white border border-slate-100 rounded-2xl shadow-xl mt-2 max-h-48 overflow-y-auto hide-scrollbar" x-transition.opacity>
+                        <template x-for="s in suggestions" :key="s.nama">
+                            <div @click="pilihDonor(s)" class="p-4 hover:bg-slate-50 cursor-pointer border-b border-slate-50 last:border-none flex justify-between items-center group">
+                                <div>
+                                    <p class="font-bold text-slate-700 text-sm group-hover:text-rose-600 transition-colors" x-text="s.nama"></p>
+                                    <p class="text-[10px] text-slate-400" x-text="s.hp"></p>
+                                </div>
+                                <div class="bg-rose-50 text-rose-600 w-6 h-6 rounded-full flex items-center justify-center text-[10px]"><i class="fas fa-history"></i></div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block tracking-wider">No WhatsApp</label>
+                    <input type="text" x-model="formDonatur.hp" placeholder="628..." class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block tracking-wider">Jumlah (IDR)</label>
+                    <input type="number" x-model="formDonatur.jumlah" class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none">
+                </div>
+                <button @click="simpanDonatur()" class="w-full bg-rose-600 text-white py-4 rounded-2xl font-bold shadow-lg shadow-rose-300 mt-4 active:scale-95 transition-all hover:shadow-xl hover:shadow-rose-400">Simpan Donasi</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ADD PENERIMA -->
+    <div x-show="modalPenerima" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm" x-cloak x-transition @click.self="modalPenerima = false">
+        <div class="bg-white w-full max-w-md rounded-t-[35px] sm:rounded-[35px] p-8 card-shadow overflow-y-auto max-h-[90vh] relative">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">Tambah Penerima</h3>
+                <button @click="modalPenerima = false" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 transition"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block">Nama Penerima</label>
+                    <input type="text" x-model="formPenerima.nama" class="w-full p-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block">No HP / Alamat</label>
+                    <input type="text" x-model="formPenerima.hp" class="w-full p-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-rose-500">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block">Interval Bantuan (Bulan)</label>
+                    <select x-model="formPenerima.interval" class="w-full p-4 bg-slate-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-rose-500">
+                        <option value="1">Setiap 1 Bulan</option>
+                        <option value="2">Setiap 2 Bulan</option>
+                        <option value="3">Setiap 3 Bulan</option>
+                        <option value="6">Setiap 6 Bulan</option>
+                    </select>
+                </div>
+                <button @click="simpanPenerima()" class="w-full bg-rose-600 text-white py-4 rounded-2xl font-bold shadow-lg mt-4 active:scale-95 transition-all hover:shadow-xl hover:shadow-rose-300">Simpan Data</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PENGUMUMAN -->
+    <div x-show="modalPengumuman" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm" x-cloak x-transition @click.self="modalPengumuman = false">
+        <div class="bg-white w-full max-w-md rounded-t-[35px] sm:rounded-[35px] p-8 card-shadow relative">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            <h3 class="text-xl font-bold text-slate-800 mb-4">Update Pengumuman</h3>
+            <p class="text-xs text-slate-400 mb-4">Pesan ini akan muncul di aplikasi penampil publik.</p>
+            
+            <textarea x-model="tempPengumuman" rows="4" class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none text-sm mb-4" placeholder="Tulis informasi kegiatan atau ucapan terima kasih..."></textarea>
+            
+            <div class="flex gap-3">
+                <button @click="modalPengumuman = false" class="flex-1 py-3 rounded-2xl font-bold text-slate-500 bg-slate-100">Batal</button>
+                <button @click="simpanPengumuman()" class="flex-1 py-3 rounded-2xl font-bold text-white bg-rose-600 shadow-lg">Update</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SETTINGS PUBLIC INFO -->
+    <div x-show="modalSettings" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/60 backdrop-blur-sm" x-cloak x-transition @click.self="modalSettings = false">
+        <div class="bg-white w-full max-w-md rounded-t-[35px] sm:rounded-[35px] p-8 card-shadow relative">
+            <div class="w-12 h-1.5 bg-slate-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-slate-800">Pengaturan Info Publik</h3>
+                <button @click="modalSettings = false" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 hover:bg-slate-200 transition"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block tracking-wider">Target Donasi (Rp)</label>
+                    <input type="number" x-model="publicInfo.target" placeholder="0" class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-2 block tracking-wider">Daftar Rekening Donasi</label>
+                    <div class="space-y-3 max-h-60 overflow-y-auto hide-scrollbar pr-1">
+                        <template x-for="(rek, index) in publicInfo.rekeningList" :key="index">
+                            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100 relative group transition hover:border-rose-200">
+                                <button @click="removeRekening(index)" class="absolute top-3 right-3 text-slate-300 hover:text-rose-500 transition"><i class="fas fa-times-circle"></i></button>
+                                <input type="text" x-model="rek.bank" placeholder="Nama Bank (Cth: BSI)" class="bg-transparent font-bold text-slate-700 w-full mb-1 outline-none text-sm">
+                                <input type="text" x-model="rek.rek" placeholder="No. Rekening" class="bg-transparent font-mono text-slate-600 w-full text-sm mb-1 outline-none font-bold">
+                                <input type="text" x-model="rek.an" placeholder="Atas Nama" class="bg-transparent text-xs text-slate-400 w-full outline-none">
+                            </div>
+                        </template>
+                    </div>
+                    <button @click="addRekening()" class="mt-3 text-xs font-bold text-rose-600 flex items-center gap-2 hover:text-rose-700 transition"><i class="fas fa-plus-circle text-lg"></i> Tambah Rekening Lain</button>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase mb-1 block tracking-wider">No WhatsApp Admin</label>
+                    <input type="text" x-model="publicInfo.wa" placeholder="628..." class="w-full p-4 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-rose-500 outline-none">
+                </div>
+                
+                <button @click="simpanSettings()" class="w-full bg-rose-600 text-white py-4 rounded-2xl font-bold shadow-lg shadow-rose-300 mt-4 active:scale-95 transition">Simpan Pengaturan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwP-qzeM_sY1VnfhKNa3tr0Q3udad42f17qob683JNR70bIcxgFdS5WqXdX2mRrK_d7Kw/exec'; // Ganti dengan URL Web App Google Script Anda
+
+        function app() {
+            return {
+                tab: 'home',
+                saldo: 0,
+                donatur: [],
+                penerima: [],
+                transaksi: [],
+                pengumuman: '',
+                tempPengumuman: '',
+                publicInfo: { rekeningList: [], wa: '', target: 0 },
+                searchDonatur: '',
+                searchPenerima: '',
+                
+                isLoading: false,
+                chartInstance: null,
+                modalDonatur: false,
+                modalPenerima: false,
+                modalPengumuman: false,
+                modalSettings: false,
+                
+                formDonatur: { nama: '', hp: '', jumlah: '' },
+                suggestions: [],
+                showSuggestions: false,
+                formPenerima: { nama: '', hp: '', interval: 1 },
+                formTrans: { tipe: 'masuk', jumlah: '', ket: '' },
+
+                async init() {
+                    if(API_URL === 'PASTE_URL_GOOGLE_SCRIPT_DISINI') {
+                        Swal.fire('Konfigurasi Diperlukan', 'Silakan masukkan URL Google Script di kode index.html', 'info');
+                        return;
+                    }
+                    
+                    this.isLoading = true;
+                    try {
+                        const response = await fetch(API_URL);
+                        const data = await response.json();
+                        
+                        this.donatur = data.donatur || [];
+                        this.penerima = data.penerima || [];
+                        this.transaksi = data.transaksi || [];
+                        this.pengumuman = data.pengumuman || '';
+                        this.publicInfo = data.publicInfo || { rekeningList: [], wa: '', target: 0 };
+                        
+                        this.tempPengumuman = this.pengumuman;
+                        this.hitungSaldo();
+                        this.renderChart();
+                    } catch (error) {
+                        Swal.fire('Error', 'Gagal mengambil data dari server', 'error');
+                        console.error(error);
+                    } finally {
+                        this.isLoading = false;
+                    }
+                },
+
+                get filteredDonatur() {
+                    if(!this.searchDonatur) return this.donatur;
+                    return this.donatur.filter(d => d.nama.toLowerCase().includes(this.searchDonatur.toLowerCase()));
+                },
+
+                get filteredPenerima() {
+                    if(!this.searchPenerima) return this.penerima;
+                    return this.penerima.filter(p => p.nama.toLowerCase().includes(this.searchPenerima.toLowerCase()));
+                },
+
+                hitungSaldo() {
+                    this.saldo = this.transaksi.reduce((acc, t) => {
+                        return t.tipe === 'masuk' ? acc + parseInt(t.jumlah) : acc - parseInt(t.jumlah);
+                    }, 0);
+                },
+
+                async save() {
+                    this.hitungSaldo();
+                    this.renderChart();
+                    
+                    // Kirim ke Google Sheet (Background Process)
+                    const payload = {
+                        donatur: this.donatur,
+                        penerima: this.penerima,
+                        transaksi: this.transaksi,
+                        pengumuman: this.pengumuman,
+                        publicInfo: this.publicInfo
+                    };
+
+                    try {
+                        await fetch(API_URL, {
+                            method: 'POST',
+                            body: JSON.stringify(payload)
+                        });
+                    } catch (e) {
+                        console.error("Gagal menyimpan ke cloud", e);
+                        Swal.fire({toast: true, position: 'top-end', icon: 'warning', title: 'Gagal sync ke cloud', showConfirmButton: false, timer: 3000});
+                    }
+                },
+
+                renderChart() {
+                    const ctx = document.getElementById('donationChart');
+                    if(!ctx) return;
+                    
+                    // Logic grouping last 7 days
+                    const labels = [];
+                    const data = [];
+                    const today = new Date();
+                    
+                    for(let i=6; i>=0; i--) {
+                        const d = new Date(today);
+                        d.setDate(d.getDate() - i);
+                        const dateStr = d.toLocaleDateString('id-ID');
+                        labels.push(dateStr.split('/')[0]); // Ambil tanggal saja
+                        
+                        const sum = this.donatur
+                            .filter(don => don.tgl === dateStr)
+                            .reduce((acc, curr) => acc + parseInt(curr.jumlah), 0);
+                        data.push(sum);
+                    }
+
+                    if(this.chartInstance) this.chartInstance.destroy();
+
+                    this.chartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [{
+                                label: 'Donasi Masuk', data: data,
+                                borderColor: '#f43f5e', backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                                borderWidth: 3, tension: 0.4, fill: true,
+                                pointBackgroundColor: '#fff', pointBorderColor: '#f43f5e', pointRadius: 4
+                            }]
+                        },
+                        options: { responsive: true, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { display: false } } }
+                    });
+                },
+
+                openModal(type) {
+                    if(type === 'donatur') this.modalDonatur = true;
+                    this.showSuggestions = false;
+                    if(type === 'penerima') this.modalPenerima = true;
+                    if(type === 'pengumuman') this.modalPengumuman = true;
+                    if(type === 'home') {
+                        this.$nextTick(() => this.renderChart());
+                    }
+                },
+
+                formatRupiah(num) {
+                    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
+                },
+
+                cariDonorLama() {
+                    if (!this.formDonatur.nama) {
+                        this.showSuggestions = false;
+                        return;
+                    }
+                    const keyword = this.formDonatur.nama.toLowerCase();
+                    const seen = new Set();
+                    // Filter donatur unik berdasarkan nama yang cocok
+                    this.suggestions = this.donatur.filter(d => {
+                        const matchNama = d.nama.toLowerCase().includes(keyword);
+                        const matchHP = d.hp && d.hp.toString().includes(keyword);
+                        const duplicate = seen.has(d.nama.toLowerCase());
+                        
+                        if ((matchNama || matchHP) && !duplicate) {
+                            seen.add(d.nama.toLowerCase());
+                            return true;
+                        }
+                        return false;
+                    }).slice(0, 5).map(d => ({ nama: d.nama, hp: d.hp }));
+                    this.showSuggestions = true;
+                },
+
+                pilihDonor(s) {
+                    this.formDonatur.nama = s.nama;
+                    this.formDonatur.hp = s.hp;
+                    this.showSuggestions = false;
+                },
+
+                simpanDonatur() {
+                    if(!this.formDonatur.nama || !this.formDonatur.jumlah) return;
+                    const data = {
+                        id: Date.now(),
+                        nama: this.formDonatur.nama,
+                        hp: this.formDonatur.hp,
+                        jumlah: parseInt(this.formDonatur.jumlah),
+                        status: 'pending',
+                        tgl: new Date().toLocaleDateString('id-ID')
+                    };
+                    this.donatur.unshift(data);
+                    this.transaksi.unshift({
+                        id: Date.now() + 1,
+                        tgl: new Date().toLocaleDateString('id-ID'),
+                        tipe: 'masuk',
+                        jumlah: data.jumlah,
+                        ket: 'Donasi: ' + data.nama
+                    });
+                    this.save();
+                    this.modalDonatur = false;
+                    this.formDonatur = { nama: '', hp: '', jumlah: '' };
+                    Swal.fire({ icon: 'success', title: 'Donasi Diterima', showConfirmButton: false, timer: 1500 });
+                },
+
+                simpanPenerima() {
+                    const data = {
+                        id: Date.now(),
+                        nama: this.formPenerima.nama,
+                        hp: this.formPenerima.hp,
+                        interval: parseInt(this.formPenerima.interval),
+                        terakhirTerima: '',
+                        jadwalBerikutnya: new Date().toLocaleDateString('id-ID')
+                    };
+                    this.penerima.push(data);
+                    this.save();
+                    this.modalPenerima = false;
+                    this.formPenerima = { nama: '', hp: '', interval: 1 };
+                },
+
+                simpanPengumuman() {
+                    this.pengumuman = this.tempPengumuman;
+                    this.save();
+                    this.modalPengumuman = false;
+                    Swal.fire({ icon: 'success', title: 'Pengumuman Diperbarui', toast: true, position: 'top', showConfirmButton: false, timer: 1500 });
+                },
+
+                simpanSettings() {
+                    this.save();
+                    this.modalSettings = false;
+                    Swal.fire({ icon: 'success', title: 'Info Publik Disimpan', toast: true, position: 'top', showConfirmButton: false, timer: 1500 });
+                },
+
+                addRekening() {
+                    this.publicInfo.rekeningList.push({ bank: '', rek: '', an: '' });
+                },
+
+                removeRekening(index) {
+                    this.publicInfo.rekeningList.splice(index, 1);
+                },
+
+                simpanTransaksi() {
+                    if(!this.formTrans.jumlah) return;
+                    this.transaksi.unshift({
+                        id: Date.now(),
+                        tgl: new Date().toLocaleDateString('id-ID'),
+                        tipe: this.formTrans.tipe,
+                        jumlah: parseInt(this.formTrans.jumlah),
+                        ket: this.formTrans.ket
+                    });
+                    this.save();
+                    this.formTrans = { tipe: 'masuk', jumlah: '', ket: '' };
+                    Swal.fire({ icon: 'success', title: 'Data Keuangan Update', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                },
+
+                tandaiSalurkan(d) {
+                    const options = this.penerima.map(p => `<option value="${p.nama}">`).join('');
+                    
+                    Swal.fire({
+                        title: 'Salurkan Dana',
+                        text: `Salurkan dana ${d.nama} ke siapa?`,
+                        html: `
+                            <div class="text-left">
+                                <label class="text-sm text-slate-500 mb-1 block">Pilih atau ketik nama penerima:</label>
+                                <input id="swal-penerima" class="swal2-input w-full m-0" list="list-penerima" placeholder="Nama Penerima">
+                                <datalist id="list-penerima">${options}</datalist>
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonColor: '#059669',
+                        preConfirm: () => {
+                            const val = document.getElementById('swal-penerima').value;
+                            if (!val) Swal.showValidationMessage('Nama penerima wajib diisi');
+                            return val;
+                        }
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            d.status = 'disalurkan';
+                            this.transaksi.unshift({
+                                id: Date.now(),
+                                tgl: new Date().toLocaleDateString('id-ID'),
+                                tipe: 'keluar',
+                                jumlah: d.jumlah,
+                                ket: `Penyaluran dana ${d.nama} ke ${result.value}`
+                            });
+                            this.save();
+                            Swal.fire('Berhasil', 'Status diperbarui. Silakan kirim bukti WA.', 'success');
+                        }
+                    });
+                },
+
+                salurkanKePenerima(p) {
+                    Swal.fire({
+                        title: 'Salurkan Bantuan',
+                        text: `Bantuan rutin untuk ${p.nama}`,
+                        input: 'number',
+                        inputLabel: 'Masukkan Nominal (Rp)',
+                        showCancelButton: true
+                    }).then((result) => {
+                        if (result.value) {
+                            const tgl = new Date();
+                            p.terakhirTerima = tgl.toLocaleDateString('id-ID');
+                            // Logika Tambah Bulan
+                            tgl.setMonth(tgl.getMonth() + p.interval);
+                            p.jadwalBerikutnya = tgl.toLocaleDateString('id-ID');
+                            
+                            this.transaksi.unshift({
+                                id: Date.now(),
+                                tgl: new Date().toLocaleDateString('id-ID'),
+                                tipe: 'keluar',
+                                jumlah: parseInt(result.value),
+                                ket: `Bantuan Rutin: ${p.nama}`
+                            });
+                            this.save();
+                            Swal.fire('Tersalurkan!', `Jadwal berikutnya: ${p.jadwalBerikutnya}`, 'success');
+                        }
+                    });
+                },
+
+                async kirimWA(d) {
+                    const { value: file } = await Swal.fire({
+                        title: 'Kirim Bukti Video',
+                        html: `
+                            <div class="text-left">
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Rekam/Pilih Video Bukti</label>
+                                <input type="file" id="video-input" accept="video/*" capture="environment" class="block w-full text-sm text-slate-500
+                                    file:mr-4 file:py-2.5 file:px-4
+                                    file:rounded-xl file:border-0
+                                    file:text-sm file:font-bold
+                                    file:bg-emerald-50 file:text-emerald-700
+                                    hover:file:bg-emerald-100
+                                    cursor-pointer
+                                "/>
+                                <p class="text-xs text-slate-400 mt-3 leading-relaxed"><i class="fas fa-info-circle mr-1"></i> Video akan otomatis dilampirkan ke WhatsApp jika HP mendukung.</p>
+                            </div>
+                        `,
+                        showCancelButton: true,
+                        confirmButtonText: 'Kirim Sekarang',
+                        confirmButtonColor: '#059669',
+                        preConfirm: () => {
+                            const input = document.getElementById('video-input');
+                            return input.files[0];
+                        }
+                    });
+
+                    const pesan = `Halo kak ${d.nama}, amanah donasi sebesar ${this.formatRupiah(d.jumlah)} telah kami salurkan. Berikut video dokumentasinya. Terima kasih banyak atas kebaikannya. 🙏`;
+
+                    if (file) {
+                        // Coba gunakan Web Share API (Android/iOS Modern)
+                        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+                            try {
+                                await navigator.share({
+                                    files: [file],
+                                    title: 'Bukti Penyaluran',
+                                    text: pesan
+                                });
+                                d.buktiDikirim = true;
+                                this.save();
+                            } catch (err) {
+                                console.log('Share dibatalkan/error', err);
+                            }
+                        } else {
+                            // Fallback untuk browser lama / Desktop
+                            d.buktiDikirim = true;
+                            this.save();
+                            Swal.fire('Info', 'Video tersimpan di galeri. Silakan lampirkan manual di WhatsApp.', 'info');
+                            window.open(`https://wa.me/${d.hp}?text=${encodeURIComponent(pesan)}`, '_blank');
+                        }
+                    } else {
+                        // Jika user tidak memilih video (hanya teks)
+                        Swal.fire({
+                            title: 'Tanpa Video?',
+                            text: "Lanjut kirim laporan teks saja tanpa video?",
+                            icon: 'question',
+                            showCancelButton: true,
+                            confirmButtonText: 'Ya, Kirim Teks'
+                        }).then((r) => {
+                            if(r.isConfirmed) {
+                                d.buktiDikirim = true;
+                                this.save();
+                                window.open(`https://wa.me/${d.hp}?text=${encodeURIComponent(pesan)}`, '_blank');
+                            }
+                        });
+                    }
+                },
+
+                // Utilities
+                hitungHari(dateStr) {
+                    const [d, m, y] = dateStr.split('/');
+                    const target = new Date(y, m - 1, d);
+                    const now = new Date();
+                    const diffTime = target - now;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    
+                    if(diffDays < 0) return "Sudah Waktunya";
+                    if(diffDays === 0) return "Hari Ini";
+                    return diffDays + " Hari Lagi";
+                },
+
+                statusWarna(dateStr) {
+                    const status = this.hitungHari(dateStr);
+                    if(status === "Sudah Waktunya") return "bg-rose-100 text-rose-600";
+                    if(status === "Hari Ini") return "bg-orange-100 text-orange-600";
+                    return "bg-rose-100 text-rose-600";
+                },
+
+                sortedPenerima() {
+                    return [...this.penerima].sort((a, b) => {
+                        const [da, ma, ya] = a.jadwalBerikutnya.split('/');
+                        const [db, mb, yb] = b.jadwalBerikutnya.split('/');
+                        return new Date(ya, ma-1, da) - new Date(yb, mb-1, db);
+                    });
+                },
+
+                hapusItem(type, id) {
+                    Swal.fire({
+                        title: 'Hapus data?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#e11d48'
+                    }).then((r) => {
+                        if(r.isConfirmed) {
+                            if(type === 'donatur') this.donatur = this.donatur.filter(i => i.id !== id);
+                            if(type === 'penerima') this.penerima = this.penerima.filter(i => i.id !== id);
+                            this.save();
+                        }
+                    });
+                },
+
+                exportData() {
+                    const data = {
+                        donatur: this.donatur,
+                        penerima: this.penerima,
+                        transaksi: this.transaksi,
+                        pengumuman: this.pengumuman,
+                        publicInfo: this.publicInfo
+                    };
+                    const blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `backup_niluhgetas_${new Date().toISOString().split('T')[0]}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    Swal.fire({ icon: 'success', title: 'Backup Berhasil', text: 'File JSON telah diunduh', timer: 1500, showConfirmButton: false });
+                },
+
+                importData() {
+                    Swal.fire({
+                        title: 'Restore Data',
+                        text: 'Pilih file backup (.json). Data saat ini akan ditimpa.',
+                        input: 'file',
+                        inputAttributes: { accept: 'application/json', 'aria-label': 'Upload backup JSON' },
+                        showCancelButton: true,
+                        confirmButtonText: 'Restore',
+                        confirmButtonColor: '#059669'
+                    }).then((result) => {
+                        if (result.value) {
+                            const reader = new FileReader();
+                            reader.onload = (e) => {
+                                try {
+                                    const data = JSON.parse(e.target.result);
+                                    if(data.donatur && data.penerima && data.transaksi) {
+                                        this.donatur = data.donatur;
+                                        this.penerima = data.penerima;
+                                        this.transaksi = data.transaksi;
+                                        this.pengumuman = data.pengumuman || '';
+                                        this.publicInfo = data.publicInfo || this.publicInfo;
+                                        this.save();
+                                        Swal.fire('Berhasil', 'Data telah dipulihkan', 'success');
+                                    } else {
+                                        throw new Error('Format salah');
+                                    }
+                                } catch (err) {
+                                    Swal.fire('Error', 'File backup tidak valid', 'error');
+                                }
+                            };
+                            reader.readAsText(result.value);
+                        }
+                    });
+                }
+            }
+        }
+    </script>
+</body>
+</html>
